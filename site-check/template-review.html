@@ -173,7 +173,7 @@ const css = p => p.replace(/[A-Z]/g, m => '-' + m.toLowerCase());
 const vpOf = (page, w) => page.viewports.find(v => v.w === w && !v.missing);
 const stat = page => { const vs = page.viewports.filter(v => !v.missing); return {
   changed: vs.reduce((n, v) => n + v.sections.length, 0),
-  fresh: vs.reduce((n, v) => n + v.problems.filter(p => p.isNew).length, 0),
+  fresh: vs.reduce((n, v) => n + v.problems.filter(p => p.isNew).length, 0) + (page.viewports.some(v => v.missing) ? 1 : 0),
   old: vs.reduce((n, v) => n + v.problems.filter(p => !p.isNew).length, 0),
   checks: vs.flatMap(v => Object.values(v.behaviour)), eye: ((N.pages || {})[page.path] || {}).eye || [] }; };
 const order = [...DATA.pages].sort((a, b) => { const x = stat(a), y = stat(b); return (y.fresh - x.fresh) || (Number(b.direct) - Number(a.direct)) || (y.changed - x.changed) || a.path.localeCompare(b.path); });
@@ -236,10 +236,13 @@ function page() {
   $('page-title').textContent = (current.title || current.path) + (current.title ? `  ·  ${current.path}` : '');
   const v = vpOf(current, vpW);
   const notes = ((N.pages || {})[current.path] || {}).eye || [];
-  if (!v) { ['problems-wrap', 'eye-wrap', 'behaviour-wrap', 'styles-wrap', 'contrast-wrap'].forEach(id => $(id).hidden = true); $('pairs-sum').textContent = 'This page did not load at this width.'; $('pairs').replaceChildren(); return; }
+  if (!v) { ['problems-wrap', 'eye-wrap', 'behaviour-wrap', 'styles-wrap', 'contrast-wrap'].forEach(id => $(id).hidden = true); const gone = current.viewports.find(w => w.w === vpW && w.missing); $('pairs-sum').textContent = 'This page did not load at this width' + (gone ? ': ' + gone.error : '.');  $('pairs').replaceChildren(); return; }
 
-  $('problems-wrap').hidden = !v.problems.length;
-  $('problems').replaceChildren(...[...v.problems].sort((a, b) => Number(b.isNew) - Number(a.isNew)).map(p => el('div', { class: 'check' }, el('span', { class: 'pill ' + (p.isNew ? 'bad' : 'quiet'), text: p.isNew ? 'new' : 'was there before' }), el('div', {}, el('b', { text: p.kind }), el('div', { class: 'd', text: p.text })))));
+  const warnings = v.warnings || [];
+  $('problems-wrap').hidden = !v.problems.length && !warnings.length;
+  $('problems').replaceChildren(
+    ...warnings.map(text => el('div', { class: 'check' }, el('span', { class: 'pill warn', text: 'warning' }), el('div', {}, el('b', { text: 'Limits what this review can say' }), el('div', { class: 'd', text: text })))),
+    ...[...v.problems].sort((a, b) => Number(b.isNew) - Number(a.isNew)).map(p => el('div', { class: 'check' }, el('span', { class: 'pill ' + (p.isNew ? 'bad' : 'quiet'), text: p.isNew ? 'new' : 'was there before' }), el('div', {}, el('b', { text: p.kind }), el('div', { class: 'd', text: p.text })))));
 
   const loose = notes.filter(n => !n.section || !v.sections.some(s => s.key === n.section));
   $('eye-wrap').hidden = !loose.length;

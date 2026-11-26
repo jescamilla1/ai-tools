@@ -22,7 +22,9 @@ async () => {
 
   const anchors = $$('a[href^="#"]').filter(a => a.getAttribute('href').length > 1 && a.getBoundingClientRect().width);
   if (anchors.length) {
-    const dead = [...new Set(anchors.filter(a => { try { return !document.getElementById(decodeURIComponent(a.getAttribute('href').slice(1))); } catch { return true; } }).map(a => a.getAttribute('href')))];
+    // `#top` is valid with no matching id (browsers scroll to the top for it), as in the audit.
+    const hasTarget = href => { let id = href.slice(1); try { id = decodeURIComponent(id); } catch { /* use it as written */ } return id === 'top' || !!document.getElementById(id) || document.getElementsByName(id).length > 0; };
+    const dead = [...new Set(anchors.filter(a => !hasTarget(a.getAttribute('href'))).map(a => a.getAttribute('href')))];
     out.anchors = { label: 'In-page links', desc: 'Every link to a part of this page has a target.', pass: !dead.length, observed: dead.length ? `no target for ${dead.join(', ')}` : `${anchors.length} links, all have a target` };
   }
 

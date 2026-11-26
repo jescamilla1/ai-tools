@@ -63,9 +63,14 @@ Add `.claude/site-check/` to `.gitignore`. Baselines, captures and reports live 
 node check.mjs review [--base <ref>] [--pages a,b] [--scope <selector>] [--wait]
 node check.mjs snapshot [--pages a,b] [--scope <selector>]
 node check.mjs audit <page>
+node check.mjs shots <page> [--widths 1280,375] [--scope <selector>]
 node check.mjs render review|audit
 node check.mjs skip
 ```
+
+`shots` captures the sections of one page as images in `out/shots/` and prints their paths. It compares nothing and runs no checks. Use it to look at a page.
+
+If there is no baseline, `review` stops and tells you to run `snapshot`. It never saves one on its own. A snapshot is written beside the old baseline and moved into place only when it finishes, so a failed run leaves the old baseline alone. `snapshot --pages` adds to the saved baseline and must use the same scope as it. A baseline saved by an older version of the tool has to be saved again.
 
 Exit code 0 is clean, 1 means problems were found, 2 means it could not run, so the same script can gate a commit or a CI job.
 

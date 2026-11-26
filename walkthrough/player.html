@@ -39,6 +39,7 @@ ol.steps li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap
 <div class="wrap">
   <header style="display:grid;gap:8px">
     <h1 id="name"></h1>
+    <p id="description" hidden></p>
     <div class="meta" id="meta"></div>
   </header>
   <div class="note" id="failed" hidden></div>
@@ -56,8 +57,9 @@ const DATA = /*DATA*/null;
 const $ = id => document.getElementById(id);
 const el = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k === 'class') e.className = v; else if (k === 'text') e.textContent = v; else e.setAttribute(k, v); } for (const k of kids) if (k != null) e.append(k); return e; };
 $('name').textContent = DATA.name;
+if (DATA.description) { $('description').hidden = false; $('description').textContent = DATA.description; }
 $('meta').replaceChildren(...[DATA.site ? el('span', { text: DATA.site }) : null, el('span', { text: `${DATA.steps.length} steps` }), DATA.video ? el('span', { text: `${Math.round(DATA.seconds)} seconds` }) : null, el('span', { text: 'Recorded ' + new Date(DATA.generated).toLocaleDateString([], { dateStyle: 'medium' }) })].filter(Boolean));
-if (DATA.failed) { $('failed').hidden = false; $('failed').textContent = 'The recording stopped early. ' + DATA.failed; }
+if (DATA.failure) { $("failed").hidden = false; $("failed").textContent = "It stopped early. " + DATA.failure; }
 const v = $('video');
 if (DATA.video) { v.hidden = false; v.addEventListener('error', () => { v.hidden = true; $('novideo').hidden = false; }); v.src = DATA.video; }
 $('hint').textContent = DATA.video ? 'Select a picture to jump the video to that step.' : 'Each picture shows the page at the end of that step.';

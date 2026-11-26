@@ -39,6 +39,16 @@ Publish the report page only when the user asks or something needs their eyes. W
   "limits": [ "What was not checked." ] }
 ```
 
+Without a baseline, `review` stops with exit 2 and says to run `check.mjs snapshot` first; it does not save one itself. A snapshot only replaces the old baseline when it finishes. A page that does not load counts as a new problem, and a page with no sections is reported as a warning, never as "looks the same".
+
+## Look at a page
+
+```
+node <skill>/check.mjs shots about.html [--widths 1280,375] [--scope "<css selector>"]
+```
+
+Saves each section of the page as a JPEG in `out/shots/` and prints the paths. No comparison, no checks. Read the images you need.
+
 ## Audit one page
 
 ```

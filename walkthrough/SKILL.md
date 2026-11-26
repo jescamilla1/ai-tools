@@ -1,57 +1,79 @@
 ---
 name: walkthrough
-description: Record a captioned video that shows how to reach a feature or complete a task on a website. Use when asked for a walkthrough, screen recording, demo video, "show how to get to X", or a how-to with subtitles. Produces an MP4, a subtitle file, and a page with the video and written steps.
+description: Replay a route through a website as a quick pass or fail check, a set of screenshots, or a captioned video. Use when asked for a walkthrough, screen recording, demo video, "show how to get to X", "does this flow still work", "just screenshots of the steps", or to re-check user flows after a rebuild.
 ---
 
-One dependency-free script (`walkthrough.mjs` next to this file; Node 22+, Chrome or Edge, no ffmpeg). It replays a list of steps in headless Chrome with real mouse and keyboard input, and records the result with a visible cursor, a ring around each target, and a caption bar under the picture.
+Dependency-free scripts next to this file (Node 22+, Chrome or Edge, no ffmpeg). A plan is a short JSON list of steps. The same plan can be replayed three ways; pick the cheapest one that answers the question.
 
-## Make one
+| The user wants | Command | Cost |
+|---|---|---|
+| "Does it still work?" | `flows.mjs <folder> --mode run` | Seconds per flow, no files |
+| "Just screenshots" | `walkthrough.mjs <plan> --mode shots` | Seconds, one image per step |
+| "A video of this flow" | `walkthrough.mjs <plan>` | About twice the video's length |
+| "Check every flow and show me" | `flows.mjs <folder>` | A video per flow, one page |
+| "Check everything, video only what broke" | `flows.mjs <folder> --video-on fail` | Fast when all pass |
 
-1. **Find the route.** Read the site's files or open it with a browser tool and work out the shortest path a visitor would take. Use the words visible on the page.
-2. **Write the steps** as JSON, next to the project (for example `.claude/site-check/walkthroughs/<name>.json`):
+`flows.mjs` takes folders or plan files. Exit code 0 means every flow passed, 1 means one failed, 2 means it could not run.
+
+## Write a plan
+
+1. Find the route. Read the site's files or open it with a browser tool, and use the words visible on the page.
+2. Save it beside the project, for example `.claude/site-check/flows/<name>.json`:
 
 ```json
 {
-  "name": "Find the debt payoff calculator",
+  "name": "Reach and use the debt payoff calculator",
   "base": { "url": "https://dev.example.com" },
   "start": "/",
   "init": "localStorage.setItem('cookie-consent','denied')",
   "steps": [
     { "say": "Start on the home page." },
     { "scroll": "#pricing", "say": "Scroll down to Pricing." },
-    { "click": { "text": "Free money tools" }, "say": "Select Free money tools." },
-    { "type": "#amount", "text": "200", "say": "Enter an amount, for example 200." },
-    { "hover": ".chart", "say": "The chart updates as you type." }
+    { "click": { "text": "Free money tools" }, "say": "Select Free money tools.", "expect": { "url": "/tools/" } },
+    { "type": "#amount", "text": "200", "say": "Enter an amount, for example 200.", "expect": { "in": "#amount", "has": "200" } }
   ]
 }
 ```
 
-`base` is `{ "url": ... }` for a running site or `{ "dir": ... }` for a folder of files, relative to the JSON file. `init` is JavaScript run before each page's scripts, for dismissing a cookie banner. `viewport` defaults to 1280 by 720.
+`base` is `{ "url": ... }` for a running site or `{ "dir": ... }` for a folder of files, relative to the plan. `init` is JavaScript run before each page's scripts, for dismissing a cookie banner. `viewport` defaults to 1280 by 720.
 
-Each step has a caption (`say`) and at most one action:
+Each step has at most one action, and a caption (`say`):
 
-| Action | Value | Does |
-|---|---|---|
-| `click` | target | Moves the cursor there and clicks. Waits for the next page if it navigates. |
-| `type` | target, with `text` (and `"enter": true`) | Clicks the field, replaces its content, types. |
-| `hover` | target | Moves the cursor there. |
-| `scroll` | target | Scrolls it into view and rings it, without moving the cursor. |
-| `show` | target | Moves the cursor there and rings it. |
+| Action | Does |
+|---|---|
+| `click` | Moves the pointer to the target and clicks. Waits for the next page if the click navigates. |
+| `type` (with `text`, optional `"enter": true`) | Clicks the field, replaces its content, types. |
+| `hover` | Moves the pointer to the target. |
+| `scroll` | Scrolls the target into view and rings it. |
+| `show` | Moves the pointer to the target and rings it. |
 
-A target is a CSS selector, or `{ "text": "Visible label" }` to match by the words on a control (links and buttons first, then headings). Prefer text targets for links and buttons, selectors for fields. Add `"wait": 1500` to hold longer after a step.
+A target is a CSS selector, or `{ "text": "Visible label" }` to match the words on a control (links and buttons first, then headings). `"wait": 1500` holds longer after a step.
 
-3. **Record:** `node <skill>/walkthrough.mjs <steps.json> --out <folder>`. Encoding takes about as long as the video runs.
-4. **Check it.** The script prints how many steps were recorded and stops at the first target it cannot find, naming it. Read two or three of the `steps/NN.jpg` stills to confirm each shows what its caption says.
-5. **Deliver.** Publish `index.html` with the Artifact tool (`root` = the out folder; `files` = the video and every file in `steps/`; leave `captions.vtt` out, artifacts do not serve that type). The MP4 can also be shared directly.
+`expect` states what must be true after the step; every condition given has to hold:
 
-## Writing captions
+| Condition | Meaning |
+|---|---|
+| `{ "url": "/tools/" }` | The address contains this text |
+| `{ "see": target }` | That element is visible |
+| `{ "in": "#total", "has": "200" }` | That element's text or value contains it |
 
-One instruction per step, in the imperative, naming the control exactly as it reads on the page ("Select Free money tools"). Under 90 characters so it fits two lines. Say what to do, then what happens only when it is not obvious. Each caption stays on screen long enough to read: at least 2.2 seconds, longer for longer text.
+A step passes if its target can be found and acted on. Without `expect`, that is all it proves. Add one wherever "the right thing happened" matters: the right page loaded, the right value shows, the error message appeared.
 
-## Gotchas
+A plan with a typo is rejected before the browser starts, with the step number and what is wrong.
 
-- Never record a step that submits a real form, sends a message, pays, or deletes. Stop the walkthrough at the point of submission and say so in the caption.
-- Do not type real credentials into a recording. For a site behind a login, start from a URL that is already signed in, or record against a test account.
+## After running
+
+- Read the summary lines. For a failure the message names the step, the target and the page.
+- For `shots` or `video`, look at two or three of the `steps/NN.jpg` stills to confirm each shows what its caption says.
+- To hand the result to the user, publish `index.html` with the Artifact tool: `root` is the out folder, `files` is the list in `files.json` (flows) or the video plus everything in `steps/` (single walkthrough). Leave `captions.vtt` out; artifacts do not serve that type.
+
+## Captions
+
+One instruction per step, in the imperative, naming the control exactly as it reads on the page ("Select Free money tools"). Under 90 characters so it fits two lines.
+
+## Rules
+
+- Never record or replay a step that submits a real form, sends a message, pays or deletes. Stop at the point of submission and say so in the caption.
+- Never put real credentials in a plan. For a site behind a login, start from a signed-in URL or use a test account.
 - A target must be visible to be found. Open menus and accordions with their own step first.
-- The cursor rests where it last clicked, so after a page change it may sit over unrelated content until the next step.
-- Captions are drawn under the picture and are part of the video. `captions.vtt` holds the same text for players that support subtitle tracks.
+- The output folder is cleared on each run. The scripts refuse a folder that holds the plans, the current folder, or files they did not create.

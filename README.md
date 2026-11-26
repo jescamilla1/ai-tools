@@ -5,7 +5,8 @@ Tools and skills for working with Claude Code. No dependencies beyond Node 22+ a
 | Tool | What it does |
 |---|---|
 | [site-check](site-check/) | Reviews a finished web change in a real browser and audits pages for bugs. Runs by itself when Claude finishes UI work. |
-| [walkthrough](walkthrough/) | Records a captioned video that shows how to reach a feature on a site, with the same route as written steps. |
+| [walkthrough](walkthrough/) | Replays a route through a site as a quick pass or fail check, screenshots, or a captioned video. Also runs a folder of routes as tests. |
+| [lib](lib/) | The building blocks the tools share: browser control, capture, comparison, pointer input. Each function can be used on its own. |
 | [delegate](delegate/) | Routing rules and three fixed-tier agents (haiku, sonnet, opus) so each piece of work runs on the cheapest model that fits, in parallel where it can. |
 
 ## Install

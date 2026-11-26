@@ -23,7 +23,8 @@ for (const tool of tools) {
   const src = path.join(here, tool), link = path.join(claude, 'skills', tool);
   let st = null; try { st = fs.lstatSync(link); } catch { }
   const ours = st && (() => { try { return path.resolve(fs.realpathSync(link)) === path.resolve(src); } catch { return false; } })();
-  if (st && !ours) { if (!st.isSymbolicLink()) { console.log(`Skipped skill "${tool}": ${link} exists and is not a link to this repo.`); continue; } fs.unlinkSync(link); st = null; }
+  // A link to somewhere else is someone else's: another clone, or the user's own skill of the same name.
+  if (st && !ours) { console.log(`Skipped skill "${tool}": ${link} already exists and does not point at this repo.`); continue; }
   if (uninstall) { if (st) { fs.unlinkSync(link); console.log(`Removed skill link: ${tool}`); } continue; }
   if (!st) { fs.symlinkSync(src, link, process.platform === 'win32' ? 'junction' : 'dir'); console.log(`Linked skill: ${tool}`); }
 }
@@ -45,7 +46,8 @@ if (!has('--no-hooks')) {
   let settings = {};
   if (fs.existsSync(settingsFile)) {
     try { settings = JSON.parse(fs.readFileSync(settingsFile, 'utf8')); } catch { console.error(`${settingsFile} is not valid JSON. Fix it first; hooks were not changed.`); process.exit(1); }
-    fs.copyFileSync(settingsFile, settingsFile + '.before-ai-tools');
+    // Keep the first backup: it is the user's settings from before any install.
+    if (!fs.existsSync(settingsFile + '.before-ai-tools')) fs.copyFileSync(settingsFile, settingsFile + '.before-ai-tools');
   }
   const before = JSON.stringify(settings);
   settings.hooks = settings.hooks || {};
@@ -58,6 +60,6 @@ if (!has('--no-hooks')) {
     if (!uninstall) for (const [ev, file, extra] of wanted) if (ev === event && fs.existsSync(path.join(here, file))) list.push({ hooks: [{ type: 'command', command: 'node', args: [p(file), ...extra], timeout: 20 }] });
     if (list.length) settings.hooks[event] = list; else delete settings.hooks[event];
   }
-  if (JSON.stringify(settings) !== before) { fs.writeFileSync(settingsFile, JSON.stringify(settings, null, 2) + '\n'); console.log(`${uninstall ? 'Removed hooks from' : 'Updated hooks in'} ${settingsFile} (previous version saved beside it).`); }
+  if (JSON.stringify(settings) !== before) { fs.writeFileSync(settingsFile, JSON.stringify(settings, null, 2) + '\n'); console.log(`${uninstall ? 'Removed hooks from' : 'Updated hooks in'} ${settingsFile} (your original settings are saved beside it as settings.json.before-ai-tools).`); }
 }
 console.log(uninstall ? 'Done.' : 'Done. Restart Claude Code so new skills, agents and hooks load.');

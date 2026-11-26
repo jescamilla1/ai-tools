@@ -1,0 +1,103 @@
+<title>Flow Check</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: verdict strip, then one block per flow with its video; failed flows first. Written steps fold away under each video. */
+:root{
+  --bg:#f3f3f7; --surface:#ffffff; --sunk:#e9e9f0; --line:#d5d6e1; --ink:#1b1d2e; --muted:#5a5e75;
+  --accent:#5540b5; --accent-ink:#ffffff;
+  --ok:#17734a; --ok-bg:#dff3e8; --warn:#8a5a00; --warn-bg:#fbeecb; --bad:#a3262c; --bad-bg:#fbdfe0;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif; --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#14151f; --surface:#1d1f2c; --sunk:#262839; --line:#363950; --ink:#ecedf5; --muted:#a3a7bd;
+  --accent:#a99bf0; --accent-ink:#16162a;
+  --ok:#74d3a2; --ok-bg:#173a2a; --warn:#f0c669; --warn-bg:#40320f; --bad:#f29a9e; --bad-bg:#47191c; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#14151f; --surface:#1d1f2c; --sunk:#262839; --line:#363950; --ink:#ecedf5; --muted:#a3a7bd;
+  --accent:#a99bf0; --accent-ink:#16162a;
+  --ok:#74d3a2; --ok-bg:#173a2a; --warn:#f0c669; --warn-bg:#40320f; --bad:#f29a9e; --bad-bg:#47191c; color-scheme:dark}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans)}
+.wrap{max-width:1040px;margin:0 auto;padding-block:28px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:26px}
+h1{font-size:28px;line-height:1.2;font-weight:600;margin:0}
+h2{font-size:20px;font-weight:600;margin:0;text-wrap:balance}
+p{margin:0;max-width:68ch}
+.muted{color:var(--muted)}
+.verdict{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.tile{background:var(--surface);padding:12px 14px;display:grid;gap:2px;align-content:start}
+.tile .k{font-size:13px;color:var(--muted)}
+.tile .v{font-weight:600;display:flex;align-items:center;gap:8px}
+.dot{width:9px;height:9px;border-radius:50%;flex:none;background:var(--ok)}
+.dot.warn{background:var(--warn)} .dot.bad{background:var(--bad)}
+.index{display:grid;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.index a{background:var(--surface);padding:10px 14px;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;color:var(--ink);text-decoration:none}
+.index a:hover{background:var(--sunk)}
+.index .why{color:var(--muted);font-size:14px;flex:1 1 260px;min-width:0}
+.pill{font:500 12px var(--mono);padding:2px 8px;border-radius:999px;background:var(--ok-bg);color:var(--ok);white-space:nowrap}
+.pill.bad{background:var(--bad-bg);color:var(--bad)} .pill.warn{background:var(--warn-bg);color:var(--warn)}
+.flow{display:grid;gap:12px;scroll-margin-top:16px;padding-top:22px;border-top:1px solid var(--line)}
+.flow-head{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:baseline}
+.meta{color:var(--muted);font-size:14px}
+.box{border-radius:4px;padding:10px 12px;font-size:14px;display:grid;gap:4px}
+.box.bad{background:var(--bad-bg)} .box.bad b{color:var(--bad)}
+.box.warn{background:var(--warn-bg)} .box.warn b{color:var(--warn)}
+.box ul{margin:0;padding-left:18px}
+video{display:block;width:100%;height:auto;background:#000;border:1px solid var(--line);border-radius:6px}
+details{border:1px solid var(--line);border-radius:6px;background:var(--surface)}
+summary{cursor:pointer;padding:10px 14px;font-weight:500}
+:is(a,button,summary):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+ol.steps{list-style:none;margin:0;padding:6px 14px 16px;display:grid;gap:18px}
+ol.steps li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:16px;align-items:start}
+.say{display:grid;gap:4px;min-width:0}
+.n{font:500 12px var(--mono);color:var(--muted)}
+.n.bad{color:var(--bad)}
+.page{font:400 12.5px var(--mono);color:var(--muted);word-break:break-all}
+.still{border:1px solid var(--line);border-radius:4px;overflow:hidden;background:var(--surface);padding:0;cursor:pointer;display:block;width:100%}
+.still.bad{border-color:var(--bad)}
+.still img{display:block;width:100%;height:auto}
+@media (max-width:700px){ol.steps li{grid-template-columns:1fr;gap:8px} h1{font-size:23px}}
+</style>
+
+<div class="wrap">
+  <header style="display:grid;gap:8px">
+    <h1>Flow check</h1>
+    <p class="muted" id="when"></p>
+  </header>
+  <div class="verdict" id="verdict"></div>
+  <nav class="index" id="index" aria-label="Flows"></nav>
+  <div id="flows" style="display:grid;gap:30px"></div>
+</div>
+
+<script>
+const DATA = /*DATA*/null;
+const $ = id => document.getElementById(id);
+const el = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k === 'class') e.className = v; else if (k === 'text') e.textContent = v; else e.setAttribute(k, v); } for (const k of kids) if (k != null) e.append(k); return e; };
+const flows = [...DATA.flows].sort((a, b) => Number(a.passed) - Number(b.passed) || (b.problems || []).length - (a.problems || []).length);
+const failed = flows.filter(f => !f.passed).length, problems = flows.reduce((n, f) => n + (f.problems || []).length, 0);
+$('when').textContent = `Replayed ${flows.length} flow${flows.length === 1 ? '' : 's'} on ${new Date(DATA.generated).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}, in ${DATA.seconds} seconds. A flow passes when every step can be carried out and every stated expectation holds.`;
+const tile = (k, v, state) => el('div', { class: 'tile' }, el('span', { class: 'k', text: k }), el('span', { class: 'v' }, el('span', { class: 'dot' + (state ? ' ' + state : '') }), v));
+$('verdict').replaceChildren(
+  tile('Flows passing', `${flows.length - failed} of ${flows.length}`, failed ? 'bad' : ''),
+  tile('Flows failing', failed ? String(failed) : 'none', failed ? 'bad' : ''),
+  tile('Console and network problems', problems ? String(problems) : 'none', problems ? 'warn' : ''),
+  tile('Steps carried out', `${flows.reduce((n, f) => n + f.stepsDone, 0)} of ${flows.reduce((n, f) => n + f.stepsTotal, 0)}`));
+$('index').replaceChildren(...flows.map(f => el('a', { href: '#' + f.slug }, el('span', { class: 'pill' + (f.passed ? '' : ' bad'), text: f.passed ? 'pass' : 'FAIL' }), el('b', { text: f.name }), el('span', { class: 'why', text: f.passed ? ((f.problems || []).length ? `${f.problems.length} console or network problem${f.problems.length > 1 ? 's' : ''}` : '') : f.failure }))));
+$('flows').replaceChildren(...flows.map(f => {
+  const sec = el('section', { class: 'flow', id: f.slug },
+    el('div', { class: 'flow-head' }, el('span', { class: 'pill' + (f.passed ? '' : ' bad'), text: f.passed ? 'pass' : 'FAIL' }), el('h2', { text: f.name })),
+    el('div', { class: 'meta', text: `${f.stepsDone} of ${f.stepsTotal} steps carried out` + (f.video ? ` · ${Math.round(f.seconds)} second video` : '') + ` · ${f.file}` }));
+  if (!f.passed) sec.append(el('div', { class: 'box bad' }, el('b', { text: 'Where it stopped' }), el("span", { text: f.failure })));
+  if ((f.problems || []).length) sec.append(el('div', { class: 'box warn' }, el('b', { text: 'Seen along the way' }), el('ul', {}, ...f.problems.map(p => el('li', { text: `Step ${p.step}: ${p.text}` })))));
+  let v = null;
+  if (f.video) { v = el('video', { id: 'video-' + f.slug, controls: '', playsinline: '', preload: 'metadata', src: f.video }); if (f.steps.length) v.setAttribute('poster', f.steps[f.steps.length - 1].img); const note = el('div', { class: 'box warn', hidden: '' }, el('span', { text: 'The video did not load here. The written steps below show the same route.' })); v.addEventListener('error', () => { v.hidden = true; note.hidden = false; }); sec.append(v, note); }
+  const steps = el('ol', { class: 'steps' }, ...f.steps.map(s => {
+    const btn = el('button', { type: 'button', class: 'still' + (s.failed ? ' bad' : ''), id: `still-${f.slug}-${s.n}`, 'aria-label': `Step ${s.n}: ${s.say}` }, el('img', { src: s.img, alt: `The page at step ${s.n}`, loading: 'lazy' }));
+    btn.addEventListener('click', () => { if (!v || v.hidden) return; v.currentTime = Math.max(0, s.t || 0); v.play().catch(() => { }); v.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+    return el('li', {}, el('div', { class: 'say' }, el('span', { class: 'n' + (s.failed ? ' bad' : ''), text: `Step ${s.n} of ${f.stepsTotal}` + (s.failed ? ' · stopped here' : '') }), el('b', { text: s.say || 'Continue' }), el('span', { class: 'page', text: s.page || '' })), btn);
+  }));
+  const d = el('details', { id: 'steps-' + f.slug }, el('summary', { text: `Written steps (${f.steps.length})` }), steps); if (!f.passed && !f.video) d.setAttribute('open', '');
+  if (f.steps.length) sec.append(d);
+  return sec;
+}));
+</script>
