@@ -1,0 +1,11 @@
+# Per-project output, never part of the tools
+.claude/
+site-check.config.json
+node_modules/
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+.idea/

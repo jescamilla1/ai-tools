@@ -1,0 +1,297 @@
+<title>Change Review</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: an inspection sheet. Verdict strip, then the list of pages, then one page at a time: problems, paired captures of what looks different, measured changes. */
+:root{
+  --bg:#f3f3f7; --surface:#ffffff; --sunk:#e9e9f0; --line:#d5d6e1; --ink:#1b1d2e; --muted:#5a5e75;
+  --accent:#5540b5; --accent-ink:#ffffff;
+  --ok:#17734a; --ok-bg:#dff3e8; --warn:#8a5a00; --warn-bg:#fbeecb; --bad:#a3262c; --bad-bg:#fbdfe0;
+  --shade:rgba(20,20,40,.55);
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif; --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#14151f; --surface:#1d1f2c; --sunk:#262839; --line:#363950; --ink:#ecedf5; --muted:#a3a7bd;
+  --accent:#a99bf0; --accent-ink:#16162a;
+  --ok:#74d3a2; --ok-bg:#173a2a; --warn:#f0c669; --warn-bg:#40320f; --bad:#f29a9e; --bad-bg:#47191c;
+  --shade:rgba(0,0,0,.7); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#14151f; --surface:#1d1f2c; --sunk:#262839; --line:#363950; --ink:#ecedf5; --muted:#a3a7bd;
+  --accent:#a99bf0; --accent-ink:#16162a;
+  --ok:#74d3a2; --ok-bg:#173a2a; --warn:#f0c669; --warn-bg:#40320f; --bad:#f29a9e; --bad-bg:#47191c;
+  --shade:rgba(0,0,0,.7); color-scheme:dark}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans)}
+.wrap{max-width:1240px;margin:0 auto;padding-block:28px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{font-size:28px;line-height:1.2;font-weight:600;margin:0;text-wrap:balance}
+h2{font-size:20px;font-weight:600;margin:0;text-wrap:balance}
+h3{font-size:15px;font-weight:600;margin:0}
+p{margin:0;max-width:68ch}
+.muted{color:var(--muted)}
+header.top{display:grid;gap:10px}
+.versions{display:flex;flex-wrap:wrap;gap:6px 20px;color:var(--muted);font-size:14px}
+.versions b{color:var(--ink);font-weight:600}
+.verdict{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:6px;overflow:hidden;margin-top:22px}
+.verdict div{background:var(--surface);padding:12px 14px;display:grid;gap:2px;align-content:start}
+.verdict .k{font-size:13px;color:var(--muted)}
+.verdict .v{font-weight:600;display:flex;align-items:center;gap:8px}
+.dot{width:9px;height:9px;border-radius:50%;flex:none;background:var(--ok)}
+.dot.warn{background:var(--warn)} .dot.bad{background:var(--bad)}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding-block:10px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--surface)}
+.seg button{font:500 14px var(--sans);padding:7px 14px;border:0;background:transparent;color:var(--muted);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+select{font:500 14px var(--sans);padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);max-width:100%}
+a{color:var(--accent)}
+:is(button,a,summary,select):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+section.block{margin-top:40px;display:grid;gap:16px;scroll-margin-top:70px}
+.sub{display:grid;gap:12px;margin-top:8px}
+.pairs{display:grid;gap:28px}
+.pair{display:grid;gap:10px}
+.pair-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px}
+.tag{font:500 12px var(--mono);padding:2px 7px;border-radius:4px;background:var(--sunk);color:var(--muted);white-space:nowrap}
+.tag.added{background:var(--ok-bg);color:var(--ok)} .tag.removed,.tag.bad{background:var(--bad-bg);color:var(--bad)} .tag.warn{background:var(--warn-bg);color:var(--warn)}
+.shots{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+.shots.mobile{max-width:780px}
+.shot{min-width:0;display:grid;gap:6px}
+.shot .cap{font:500 12px var(--mono);color:var(--muted);display:flex;justify-content:space-between;gap:8px}
+.shot button{display:block;padding:0;border:1px solid var(--line);border-radius:4px;overflow:hidden;background:var(--surface);cursor:zoom-in;width:100%}
+.shot img{display:block;width:100%;height:auto}
+.shot .none{border:1px dashed var(--line);border-radius:4px;padding:28px 14px;color:var(--muted);font-size:14px;text-align:center}
+.note{background:var(--warn-bg);color:var(--ink);border-radius:4px;padding:10px 12px;font-size:14px;display:grid;gap:2px}
+.note b{color:var(--warn)}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
+th{font-weight:500;color:var(--muted);font-size:13px;background:var(--sunk)}
+td.val{font-family:var(--mono);font-size:12.5px;word-break:break-word;min-width:140px;max-width:320px}
+td.grp{font-family:var(--mono);font-size:12.5px;min-width:160px}
+td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.pick{cursor:pointer} tr.pick:hover td{background:var(--sunk)} tr.pick[aria-current="true"] td{background:var(--sunk);font-weight:600}
+.sw{display:inline-block;width:11px;height:11px;border-radius:2px;border:1px solid var(--line);vertical-align:-1px;margin-right:6px}
+.checks{display:grid;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.check{background:var(--surface);padding:12px 14px;display:grid;grid-template-columns:auto 1fr;gap:4px 12px;align-items:start}
+.check>div{min-width:0}
+.pill{font:500 12px var(--mono);padding:2px 8px;border-radius:999px;background:var(--ok-bg);color:var(--ok);white-space:nowrap}
+.pill.bad{background:var(--bad-bg);color:var(--bad)} .pill.warn{background:var(--warn-bg);color:var(--warn)} .pill.quiet{background:var(--sunk);color:var(--muted)}
+.check .d{color:var(--muted);font-size:14px}
+.check .o{grid-column:2;font-family:var(--mono);font-size:12.5px;color:var(--muted);word-break:break-word}
+.sample{display:inline-block;padding:4px 10px;border-radius:4px;font-size:14px;border:1px solid var(--line)}
+ul.plain{margin:0;padding-left:18px;display:grid;gap:6px;max-width:72ch}
+.files{font-family:var(--mono);font-size:12.5px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 14px}
+.lb{position:fixed;inset:0;z-index:20;background:var(--shade);display:grid;grid-template-rows:auto 1fr;padding:calc(env(safe-area-inset-top,0px) + 10px) max(10px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 10px) max(10px,env(safe-area-inset-left,0px))}
+.lb-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:var(--surface);border-radius:6px 6px 0 0;padding:8px 12px;border-bottom:1px solid var(--line)}
+.lb-left{display:flex;flex-wrap:wrap;gap:10px;align-items:center;min-width:0}
+.lb-bar .hint{font-size:13px;color:var(--muted)}
+.lb-bar .x{font:500 14px var(--sans);border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:6px;padding:7px 12px;cursor:pointer}
+.lb-view{overflow:auto;background:var(--sunk);border-radius:0 0 6px 6px;min-height:0}
+.lb-view img{display:block;margin:0 auto;max-width:100%}
+.lb-view .none{padding:60px 20px;text-align:center;color:var(--muted)}
+@media (max-width:640px){.shots{gap:8px} h1{font-size:23px}}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <h1 id="title"></h1>
+    <p class="muted" id="intent"></p>
+    <p id="summary"></p>
+    <div class="versions" id="versions"></div>
+    <div class="files" id="files"></div>
+  </header>
+  <div class="verdict" id="verdict"></div>
+
+  <section class="block" id="pages">
+    <h2>Pages checked</h2>
+    <p class="muted" id="pages-sum"></p>
+    <div class="scroll"><table id="page-table"></table></div>
+  </section>
+
+  <section class="block" id="detail">
+    <div class="bar">
+      <label for="page-select" class="muted">Page</label>
+      <select id="page-select"></select>
+      <div class="seg" role="group" aria-label="Viewport">
+        <button type="button" id="vp-1280" data-vp="1280" aria-pressed="true">Desktop 1280</button>
+        <button type="button" id="vp-375" data-vp="375" aria-pressed="false">Mobile 375</button>
+      </div>
+    </div>
+    <h2 id="page-title"></h2>
+
+    <div class="sub" id="problems-wrap"><h3>Problems</h3><div class="checks" id="problems"></div></div>
+    <div class="sub" id="eye-wrap"><h3>Noted while reviewing the captures</h3><div class="checks" id="eye"></div></div>
+
+    <div class="sub">
+      <h3>What looks different</h3>
+      <p class="muted" id="pairs-sum"></p>
+      <div class="pairs" id="pairs"></div>
+    </div>
+
+    <div class="sub" id="behaviour-wrap"><h3>Does it still work</h3><div class="checks" id="behaviour"></div></div>
+
+    <div class="sub" id="styles-wrap">
+      <h3>Measured changes</h3>
+      <p class="muted" id="styles-sum"></p>
+      <div class="scroll"><table id="style-table"></table></div>
+    </div>
+
+    <div class="sub" id="contrast-wrap">
+      <h3>Text contrast</h3>
+      <p class="muted" id="contrast-sum"></p>
+      <div class="scroll" id="contrast-scroll"><table id="contrast-table"></table></div>
+    </div>
+  </section>
+
+  <section class="block" id="method">
+    <h2>How this was checked</h2>
+    <ul class="plain" id="checked"></ul>
+  </section>
+</div>
+
+<div class="lb" id="lb" hidden>
+  <div class="lb-bar">
+    <div class="lb-left">
+      <div class="seg" role="group" aria-label="Version">
+        <button type="button" id="lb-before" aria-pressed="false">Before</button>
+        <button type="button" id="lb-after" aria-pressed="true">After</button>
+      </div>
+      <b id="lb-title"></b>
+      <span class="hint">Left and right arrows flip. Esc closes.</span>
+    </div>
+    <button type="button" class="x" id="lb-close">Close</button>
+  </div>
+  <div class="lb-view" id="lb-view"></div>
+</div>
+
+<script>
+const DATA = /*DATA*/null;
+const $ = id => document.getElementById(id);
+const el = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k === 'class') e.className = v; else if (k === 'text') e.textContent = v; else e.setAttribute(k, v); } for (const k of kids) if (k != null) e.append(k); return e; };
+const N = DATA.notes || {};
+const css = p => p.replace(/[A-Z]/g, m => '-' + m.toLowerCase());
+const vpOf = (page, w) => page.viewports.find(v => v.w === w && !v.missing);
+const stat = page => { const vs = page.viewports.filter(v => !v.missing); return {
+  changed: vs.reduce((n, v) => n + v.sections.length, 0),
+  fresh: vs.reduce((n, v) => n + v.problems.filter(p => p.isNew).length, 0),
+  old: vs.reduce((n, v) => n + v.problems.filter(p => !p.isNew).length, 0),
+  checks: vs.flatMap(v => Object.values(v.behaviour)), eye: ((N.pages || {})[page.path] || {}).eye || [] }; };
+const order = [...DATA.pages].sort((a, b) => { const x = stat(a), y = stat(b); return (y.fresh - x.fresh) || (Number(b.direct) - Number(a.direct)) || (y.changed - x.changed) || a.path.localeCompare(b.path); });
+let current = order[0], vpW = 1280;
+
+function head() {
+  $('title').textContent = N.title || 'Change review';
+  $('intent').textContent = N.intent ? 'Intended change: ' + N.intent : ''; $('intent').hidden = !N.intent;
+  $('summary').textContent = N.summary || ''; $('summary').hidden = !N.summary;
+  $('versions').replaceChildren(
+    el('span', {}, el('b', { text: 'Before ' }), DATA.baseDesc),
+    el('span', {}, el('b', { text: 'After ' }), 'the working folder'),
+    el('span', {}, el('b', { text: 'Captured ' }), new Date(DATA.generated).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) + `, ${Math.round(DATA.seconds)} s`));
+  const files = DATA.changedFiles || [];
+  $('files').replaceChildren(...files.slice(0, 14).map(f => el('span', { text: f })), files.length > 14 ? el('span', { text: `and ${files.length - 14} more files` }) : null);
+
+  const all = order.map(stat);
+  const fresh = all.reduce((n, s) => n + s.fresh, 0), old = all.reduce((n, s) => n + s.old, 0);
+  const checks = all.flatMap(s => s.checks), failing = checks.filter(c => c.pass === false).length;
+  const changedPages = all.filter(s => s.changed).length, eye = all.reduce((n, s) => n + s.eye.length, 0);
+  const tile = (k, v, state) => el('div', {}, el('span', { class: 'k', text: k }), el('span', { class: 'v' }, el('span', { class: 'dot' + (state ? ' ' + state : '') }), v));
+  $('verdict').replaceChildren(
+    tile('New problems', fresh ? String(fresh) : 'none', fresh ? 'bad' : ''),
+    tile('Pages that look different', `${changedPages} of ${order.length}`),
+    tile('Behaviour checks', failing ? `${failing} of ${checks.length} failing` : `${checks.length} pass`, failing ? 'bad' : ''),
+    tile('Already present before', old ? `${old} problem${old > 1 ? 's' : ''}` : 'none', old ? 'warn' : ''),
+    tile('Noted by eye', eye ? `${eye} to look at` : (N.reviewed ? 'nothing to raise' : 'captures not reviewed yet'), eye ? 'warn' : (N.reviewed ? '' : 'warn')));
+
+  $('pages-sum').textContent = DATA.sharedChanged ? 'Shared CSS, JavaScript or images changed, so every page of the site was checked for breakage. Pick a row to see it below.' : 'Only the pages whose HTML changed were checked. Pick a row to see it below.';
+  const t = $('page-table'); t.replaceChildren(el('tr', {}, el('th', { text: 'Page' }), el('th', { text: 'Looks different' }), el('th', { text: 'New problems' }), el('th', { text: 'Behaviour' }), el('th', { text: 'Notes' })));
+  const sel = $('page-select'); sel.replaceChildren();
+  for (const p of order) {
+    const s = stat(p), fail = s.checks.filter(c => c.pass === false).length;
+    const row = el('tr', { class: 'pick', tabindex: '0', 'data-path': p.path },
+      el('td', {}, el('span', { text: p.path + ' ' }), p.isNew ? el('span', { class: 'tag added', text: 'new page' }) : null, p.direct && !p.isNew ? el('span', { class: 'tag', text: 'edited' }) : null),
+      el('td', { class: 'num', text: s.changed ? `${s.changed} capture${s.changed > 1 ? 's' : ''}` : 'no' }),
+      el('td', { class: 'num' }, s.fresh ? el('span', { class: 'pill bad', text: String(s.fresh) }) : 'none'),
+      el('td', { class: 'num' }, s.checks.length ? el('span', { class: 'pill' + (fail ? ' bad' : ''), text: fail ? `${fail} failing` : `${s.checks.length} pass` }) : '–'),
+      el('td', { class: 'num', text: s.eye.length ? String(s.eye.length) : '' }));
+    const pick = () => { current = p; sel.value = p.path; page(); $('detail').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+    row.addEventListener('click', pick); row.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
+    t.append(row);
+    sel.append(el('option', { value: p.path, text: p.path + (s.fresh ? ` (${s.fresh} new problems)` : s.changed ? ' (changed)' : '') }));
+  }
+  sel.addEventListener('change', () => { current = order.find(p => p.path === sel.value); page(); });
+
+  const defaults = ['Each page is loaded in headless Chrome at 1280 and 375 pixels wide, once from the earlier version and once from the working folder.',
+    'Captures are taken with motion paused and the cookie banner answered, so both versions rest in the same state. Only sections whose pixels differ are shown.',
+    'Console errors, failed requests, horizontal overflow and text contrast are compared. A problem counts as new when the earlier version did not have it.',
+    'Behaviour checks click through the page with motion on. Pages without their own check file get the general ones only.',
+    'Google Analytics only loads on the live domain, and server headers and redirects are not applied locally.'];
+  $('checked').replaceChildren(...[...defaults, ...(N.limits || []), DATA.imagesSkipped ? 'Some changed sections have no capture because the report reached its size limit. Run the review again for those pages alone.' : null].filter(Boolean).map(t => el('li', { text: t })));
+}
+
+function swatch(v) { return typeof v === 'string' && /^(rgba?\([^)]+\)|#[0-9a-f]{3,8})$/i.test(v) ? el('span', { class: 'sw', style: `background:${v}` }) : null; }
+function valCell(v) { const td = el('td', { class: 'val' }); const sw = swatch(v); if (sw) td.append(sw); td.append(v === undefined || v === null ? 'none' : String(v)); return td; }
+
+function page() {
+  document.querySelectorAll('#page-table tr.pick').forEach(r => r.setAttribute('aria-current', String(r.dataset.path === current.path)));
+  $('page-title').textContent = (current.title || current.path) + (current.title ? `  ·  ${current.path}` : '');
+  const v = vpOf(current, vpW);
+  const notes = ((N.pages || {})[current.path] || {}).eye || [];
+  if (!v) { ['problems-wrap', 'eye-wrap', 'behaviour-wrap', 'styles-wrap', 'contrast-wrap'].forEach(id => $(id).hidden = true); $('pairs-sum').textContent = 'This page did not load at this width.'; $('pairs').replaceChildren(); return; }
+
+  $('problems-wrap').hidden = !v.problems.length;
+  $('problems').replaceChildren(...[...v.problems].sort((a, b) => Number(b.isNew) - Number(a.isNew)).map(p => el('div', { class: 'check' }, el('span', { class: 'pill ' + (p.isNew ? 'bad' : 'quiet'), text: p.isNew ? 'new' : 'was there before' }), el('div', {}, el('b', { text: p.kind }), el('div', { class: 'd', text: p.text })))));
+
+  const loose = notes.filter(n => !n.section || !v.sections.some(s => s.key === n.section));
+  $('eye-wrap').hidden = !loose.length;
+  $('eye').replaceChildren(...loose.map(n => el('div', { class: 'check' }, el('span', { class: 'pill warn', text: n.section ? '#' + n.section : 'page' }), el('div', {}, el('b', { text: n.title }), el('div', { class: 'd', text: n.body })))));
+
+  $('pairs-sum').textContent = v.sections.length ? `${v.sections.length} section${v.sections.length > 1 ? 's' : ''} differ at this width; ${v.unchanged} look the same and are not shown. Click a capture to enlarge it, then flip between before and after with the arrow keys.` : `Nothing looks different at this width. All ${v.unchanged} sections match the earlier version.`;
+  const box = $('pairs'); box.replaceChildren();
+  for (const s of v.sections) {
+    const headRow = el('div', { class: 'pair-head' }, el('h3', { text: s.label }), el('span', { class: 'tag', text: '#' + s.key }));
+    if (s.state === 'added') headRow.append(el('span', { class: 'tag added', text: 'new section' }));
+    else if (s.state === 'removed') headRow.append(el('span', { class: 'tag removed', text: 'section removed' }));
+    else if (s.state === 'unstable') headRow.append(el('span', { class: 'tag warn', text: 'differs on every load: dynamic content, not counted as a change' }));
+    else { if (s.before.h !== s.after.h) headRow.append(el('span', { class: 'tag', text: `${s.before.h} → ${s.after.h} px tall` })); if (s.pct !== null) headRow.append(el('span', { class: 'tag', text: `${s.pct}% of pixels differ` })); }
+    const side = which => { const x = s[which]; const d = el('div', { class: 'shot' }, el('div', { class: 'cap' }, el('span', { text: which === 'before' ? 'Before' : 'After' }), el('span', { text: x ? x.h + ' px' : '' })));
+      if (x && x.img) { const btn = el('button', { type: 'button', 'aria-label': `Enlarge ${which}: ${s.label}` }, el('img', { src: x.img, alt: `${which === 'before' ? 'Before' : 'After'}: ${s.label}`, loading: 'lazy' })); btn.addEventListener('click', () => openLb(s, which)); d.append(btn); }
+      else d.append(el('div', { class: 'none', text: x ? 'Not captured: the report reached its size limit' : which === 'before' ? 'Not in the earlier version' : 'Removed in the current version' })); return d; };
+    const pair = el('div', { class: 'pair' }, headRow, el('div', { class: 'shots' + (vpW < 500 ? ' mobile' : '') }, side('before'), side('after')));
+    for (const n of notes.filter(n => n.section === s.key)) pair.append(el('div', { class: 'note' }, el('b', { text: n.title }), el('span', { text: n.body })));
+    box.append(pair);
+  }
+
+  const checks = Object.values(v.behaviour);
+  $('behaviour-wrap').hidden = !checks.length;
+  $('behaviour').replaceChildren(...checks.map(c => el('div', { class: 'check' }, el('span', { class: 'pill' + (c.pass ? '' : ' bad'), text: c.pass ? 'pass' : 'FAIL' }), el('div', {}, el('b', { text: c.label }), el('div', { class: 'd', text: c.desc })), el('div', { class: 'o', text: c.observed }))));
+
+  $('styles-wrap').hidden = !v.styleChanges.length && !v.added && !v.removed;
+  $('styles-sum').textContent = `Computed values on headings, buttons, sections and form fields. ${v.styleChangeCount} differ` + (v.styleChangeCount > v.styleChanges.length ? `, the first ${v.styleChanges.length} are listed` : '') + (v.added || v.removed ? `. ${v.added} of these elements are new and ${v.removed} were removed.` : '.');
+  const t = $('style-table'); t.replaceChildren(el('tr', {}, el('th', { text: 'Element' }), el('th', { text: 'Property' }), el('th', { text: 'Before' }), el('th', { text: 'After' })));
+  let last = '';
+  for (const c of v.styleChanges) { t.append(el('tr', {}, el('td', { class: 'grp', text: c.el === last ? '' : c.el }), el('td', { class: 'val', style: 'min-width:110px', text: css(c.prop) }), valCell(c.before), valCell(c.after))); last = c.el; }
+  t.parentElement.hidden = !v.styleChanges.length;
+
+  const c = v.contrast, hard = c.failing.filter(f => !f.overImage);
+  $('contrast-wrap').hidden = false;
+  $('contrast-sum').textContent = `${c.textNodes} pieces of visible text measured against WCAG AA. ${hard.length} fail outright` + (hard.length ? ` (${hard.filter(f => f.isNew).length} new)` : '') + `. ${c.failing.length - hard.length} sit on a gradient and need a look.`;
+  $('contrast-scroll').hidden = !c.failing.length;
+  const ct = $('contrast-table'); ct.replaceChildren(el('tr', {}, el('th', { text: 'Text' }), el('th', { text: 'Measured' }), el('th', { text: 'Sample' }), el('th', { text: 'Status' })));
+  for (const f of c.failing) ct.append(el('tr', {}, el('td', { text: `"${f.text}"` }), el('td', { class: 'val', text: `${f.ratio}:1, needs ${f.need}:1` }), el('td', {}, el('span', { class: 'sample', style: `color:${f.fg};background:${f.bg}`, text: 'Aa' })), el('td', {}, el('span', { class: 'pill ' + (f.overImage ? 'warn' : f.isNew ? 'bad' : 'quiet'), text: f.overImage ? 'gradient: check by eye' : f.isNew ? 'new failure' : 'failed before too' }))));
+}
+
+// Enlarged view: flip before and after in the same spot.
+let lbItem = null, lbSide = 'after', lbFrom = null;
+function showLb() { const x = lbItem[lbSide]; $('lb-before').setAttribute('aria-pressed', String(lbSide === 'before')); $('lb-after').setAttribute('aria-pressed', String(lbSide === 'after')); const keep = $('lb-view').scrollTop;
+  $('lb-view').replaceChildren(x && x.img ? el('img', { src: x.img, alt: `${lbSide}: ${lbItem.label}` }) : el('div', { class: 'none', text: lbSide === 'before' ? 'Not in the earlier version' : 'Removed in the current version' })); $('lb-view').scrollTop = keep; }
+function openLb(item, side) { lbFrom = document.activeElement; lbItem = item; lbSide = side; $('lb-title').textContent = item.label; $('lb').hidden = false; showLb(); $('lb-close').focus(); }
+function closeLb() { $('lb').hidden = true; if (lbFrom && lbFrom.focus) lbFrom.focus(); }
+$('lb-before').addEventListener('click', () => { lbSide = 'before'; showLb(); });
+$('lb-after').addEventListener('click', () => { lbSide = 'after'; showLb(); });
+$('lb-close').addEventListener('click', closeLb);
+$('lb').addEventListener('click', e => { if (e.target === $('lb')) closeLb(); });
+document.addEventListener('keydown', e => { if ($('lb').hidden) return; if (e.key === 'Escape') closeLb(); if (e.key === 'ArrowLeft') { lbSide = 'before'; showLb(); } if (e.key === 'ArrowRight') { lbSide = 'after'; showLb(); } });
+document.querySelectorAll('[data-vp]').forEach(b => b.addEventListener('click', () => { vpW = Number(b.dataset.vp); document.querySelectorAll('[data-vp]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); page(); }));
+
+head(); page();
+</script>
