@@ -1,0 +1,163 @@
+<title>Issue Check</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: the verdict first, then the report as it was filed beside what was observed, then the recordings, then what to ask before starting. */
+:root{
+  --bg:#f3f3f7; --surface:#ffffff; --sunk:#e9e9f0; --line:#d5d6e1; --ink:#1b1d2e; --muted:#5a5e75;
+  --accent:#5540b5; --accent-ink:#ffffff;
+  --ok:#17734a; --ok-bg:#dff3e8; --warn:#8a5a00; --warn-bg:#fbeecb; --bad:#a3262c; --bad-bg:#fbdfe0;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif; --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#14151f; --surface:#1d1f2c; --sunk:#262839; --line:#363950; --ink:#ecedf5; --muted:#a3a7bd;
+  --accent:#a99bf0; --accent-ink:#16162a;
+  --ok:#74d3a2; --ok-bg:#173a2a; --warn:#f0c669; --warn-bg:#40320f; --bad:#f29a9e; --bad-bg:#47191c; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#14151f; --surface:#1d1f2c; --sunk:#262839; --line:#363950; --ink:#ecedf5; --muted:#a3a7bd;
+  --accent:#a99bf0; --accent-ink:#16162a;
+  --ok:#74d3a2; --ok-bg:#173a2a; --warn:#f0c669; --warn-bg:#40320f; --bad:#f29a9e; --bad-bg:#47191c; color-scheme:dark}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans)}
+.wrap{max-width:1100px;margin:0 auto;padding-block:28px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:28px}
+h1{font-size:27px;line-height:1.25;font-weight:600;margin:0;text-wrap:balance}
+h2{font-size:19px;font-weight:600;margin:0}
+h3{font-size:15px;font-weight:600;margin:0}
+p{margin:0;max-width:70ch}
+a{color:var(--accent)}
+.muted{color:var(--muted)}
+.ref{font:500 13px var(--mono);color:var(--muted)}
+.verdict{border-radius:6px;padding:16px 18px;display:grid;gap:4px}
+.verdict.bad{background:var(--bad-bg)} .verdict.ok{background:var(--ok-bg)} .verdict.warn{background:var(--warn-bg)}
+.verdict b{font-size:20px}
+.verdict.bad b{color:var(--bad)} .verdict.ok b{color:var(--ok)} .verdict.warn b{color:var(--warn)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:16px;display:grid;gap:12px;align-content:start;min-width:0}
+dl{margin:0;display:grid;gap:10px}
+dt{font-size:13px;color:var(--muted)}
+dd{margin:0}
+ol,ul{margin:0;padding-left:20px;display:grid;gap:6px}
+.runs{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px;align-items:start}
+.run{display:grid;gap:10px;min-width:0}
+.run-head{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:baseline}
+.pill{font:500 12px var(--mono);padding:2px 8px;border-radius:999px;white-space:nowrap}
+.pill.bad{background:var(--bad-bg);color:var(--bad)} .pill.ok{background:var(--ok-bg);color:var(--ok)} .pill.warn{background:var(--warn-bg);color:var(--warn)}
+video{display:block;width:100%;height:auto;background:#000;border:1px solid var(--line);border-radius:6px}
+.box{border-radius:4px;padding:10px 12px;font-size:14px;display:grid;gap:4px}
+.box.bad{background:var(--bad-bg)} .box.warn{background:var(--warn-bg)} .box.quiet{background:var(--sunk)}
+details{border:1px solid var(--line);border-radius:6px;background:var(--surface)}
+summary{cursor:pointer;padding:9px 12px;font-weight:500;font-size:14px}
+:is(a,summary):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+ol.steps{list-style:none;margin:0;padding:4px 12px 14px;display:grid;gap:14px}
+ol.steps li{display:grid;gap:6px}
+.n{font:500 12px var(--mono);color:var(--muted)} .n.bad{color:var(--bad)}
+.still{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:4px}
+.still.bad{border-color:var(--bad)}
+@media (max-width:640px){h1{font-size:22px}}
+</style>
+
+<div class="wrap">
+  <header style="display:grid;gap:8px">
+    <span class="ref" id="ref"></span>
+    <h1 id="title"></h1>
+  </header>
+
+  <div class="verdict" id="verdict"><b id="verdict-word"></b><span id="verdict-line"></span></div>
+
+  <section class="cols">
+    <div class="panel" id="reported">
+      <h2>As reported</h2>
+      <dl id="reported-list"></dl>
+    </div>
+    <div class="panel">
+      <h2>What was observed</h2>
+      <dl id="observed-list"></dl>
+    </div>
+  </section>
+
+  <section style="display:grid;gap:14px">
+    <h2>Recordings</h2>
+    <div class="runs" id="runs"></div>
+  </section>
+
+  <section class="cols" id="triage">
+    <div class="panel" id="questions-panel"><h2>Questions before starting</h2><ul id="questions"></ul></div>
+    <div class="panel" id="notes-panel"><h2>What stands out</h2><ul id="notes"></ul></div>
+  </section>
+
+  <p class="muted" id="footnote"></p>
+</div>
+
+<script>
+const DATA = /*DATA*/null;
+const $ = id => document.getElementById(id);
+const el = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k === 'class') e.className = v; else if (k === 'text') e.textContent = v; else e.setAttribute(k, v); } for (const k of kids) if (k != null) e.append(k); return e; };
+
+const issue = DATA.issue || {};
+const repro = DATA.reproduce || null;
+const proof = DATA.prove || null;
+
+const VERDICTS = {
+  'reproduced':     { word: 'Reproduced', tone: 'bad',  line: 'The bug happens as described. The recording shows it.' },
+  'not-reproduced': { word: 'Not reproduced', tone: 'warn', line: 'Every step worked and the page did what the report says it should. The report may depend on something not captured in these steps.' },
+  'blocked':        { word: 'Could not tell', tone: 'warn', line: 'The steps could not be followed to the point where the bug would show, so this run says nothing about it either way.' },
+  'fixed':          { word: 'Fixed', tone: 'ok',   line: 'The steps that showed the bug now pass.' },
+  'still-broken':   { word: 'Still broken', tone: 'bad',  line: 'The same expectation still fails after the change.' },
+};
+const latest = proof || repro;
+const verdict = latest ? VERDICTS[latest.verdict] : { word: 'Not run yet', tone: 'warn', line: '' };
+
+$('ref').textContent = [issue.number ? `Issue #${issue.number}` : null, issue.repo, issue.labels && issue.labels.join(', ')].filter(Boolean).join(' · ');
+$('ref').hidden = !$('ref').textContent;
+$('title').textContent = issue.title || DATA.name;
+$('verdict').classList.add(verdict.tone);
+$('verdict-word').textContent = verdict.word;
+$('verdict-line').textContent = proof && repro && proof.verdict === 'fixed' && repro.verdict !== 'reproduced'
+  ? 'The steps pass now, but the earlier run did not show the bug, so this does not prove a fix.'
+  : verdict.line;
+
+const pair = (term, value) => value ? [el('dt', { text: term }), Array.isArray(value) ? el('dd', {}, el('ol', {}, ...value.map(v => el('li', { text: v })))) : el('dd', { text: value })] : [];
+const reported = [...pair('Expected', issue.expected), ...pair('Actual', issue.actual), ...pair('Steps given', issue.steps), ...pair('Environment', issue.environment), ...pair('Reported by', issue.reporter)];
+if (issue.url) reported.push(el('dt', { text: 'Link' }), el('dd', {}, el('a', { href: issue.url, text: issue.url })));
+$('reported-list').replaceChildren(...reported);
+$('reported').hidden = !reported.length;
+
+function observed(run, label) {
+  if (!run) return [];
+  const o = run.outcome;
+  const consoleText = o.problems.length ? o.problems.map(p => `Step ${p.step}: ${p.text}`) : null;
+  return [
+    ...pair(`${label}: result`, VERDICTS[run.verdict].word + (o.failure ? '. ' + o.failure : '')),
+    ...pair(`${label}: console and network`, consoleText || 'No console errors and no failed requests.'),
+    ...pair(`${label}: run against`, `${run.site}, ${new Date(run.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}`),
+  ];
+}
+$('observed-list').replaceChildren(...observed(repro, 'Before the fix'), ...observed(proof, 'After the fix'));
+
+function runBlock(run, heading, slug) {
+  const o = run.outcome, v = VERDICTS[run.verdict];
+  const block = el('div', { class: 'run' }, el('div', { class: 'run-head' }, el('h3', { text: heading }), el('span', { class: 'pill ' + v.tone, text: v.word })));
+  if (o.failure) block.append(el('div', { class: 'box ' + (v.tone === 'ok' ? 'quiet' : v.tone) }, el('span', { text: o.failure })));
+  if (o.video) {
+    const last = o.steps[o.steps.length - 1];
+    const video = el('video', { id: 'video-' + slug, controls: '', playsinline: '', preload: 'metadata', src: o.video });
+    if (last && last.img) video.setAttribute('poster', last.img);
+    const note = el('div', { class: 'box warn', hidden: '' }, el('span', { text: 'The video did not load here. The steps below show the same run.' }));
+    video.addEventListener('error', () => { video.hidden = true; note.hidden = false; });
+    block.append(video, note);
+  } else if (o.videoError) block.append(el('div', { class: 'box warn' }, el('span', { text: 'No video: ' + o.videoError })));
+  const steps = el('ol', { class: 'steps' }, ...o.steps.map(s => el('li', {},
+    el('span', { class: 'n' + (s.failed ? ' bad' : ''), text: `Step ${s.n} of ${o.stepsTotal}` + (s.failed ? ' · stopped here' : '') }),
+    el('b', { text: s.say || 'Continue' }),
+    s.img ? el('img', { class: 'still' + (s.failed ? ' bad' : ''), src: s.img, alt: `The page at step ${s.n}`, loading: 'lazy' }) : null)));
+  block.append(el('details', { id: 'steps-' + slug }, el('summary', { text: `Steps taken (${o.steps.length})` }), steps));
+  return block;
+}
+$('runs').replaceChildren(...[repro ? runBlock(repro, 'Before the fix', 'reproduce') : null, proof ? runBlock(proof, 'After the fix', 'prove') : null].filter(Boolean));
+
+const list = (id, panel, items) => { $(panel).hidden = !(items && items.length); $(id).replaceChildren(...(items || []).map(text => el('li', { text }))); };
+list('questions', 'questions-panel', issue.questions);
+list('notes', 'notes-panel', issue.notes);
+$('triage').hidden = $('questions-panel').hidden && $('notes-panel').hidden;
+$('footnote').textContent = 'The steps state what the page should do. A run counts as showing the bug only when one of those expectations does not hold; a step that could not be carried out is reported as "could not tell".';
+</script>
