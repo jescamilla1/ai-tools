@@ -1,0 +1,70 @@
+<title>Walkthrough</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: the video first, then the same route as written steps with a still for each. */
+:root{
+  --bg:#f3f3f7; --surface:#ffffff; --sunk:#e9e9f0; --line:#d5d6e1; --ink:#1b1d2e; --muted:#5a5e75;
+  --accent:#5540b5; --accent-ink:#ffffff; --warn:#8a5a00; --warn-bg:#fbeecb;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif; --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#14151f; --surface:#1d1f2c; --sunk:#262839; --line:#363950; --ink:#ecedf5; --muted:#a3a7bd;
+  --accent:#a99bf0; --accent-ink:#16162a; --warn:#f0c669; --warn-bg:#40320f; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#14151f; --surface:#1d1f2c; --sunk:#262839; --line:#363950; --ink:#ecedf5; --muted:#a3a7bd;
+  --accent:#a99bf0; --accent-ink:#16162a; --warn:#f0c669; --warn-bg:#40320f; color-scheme:dark}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans)}
+.wrap{max-width:1040px;margin:0 auto;padding-block:28px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:22px}
+h1{font-size:28px;line-height:1.2;font-weight:600;margin:0;text-wrap:balance}
+h2{font-size:20px;font-weight:600;margin:0}
+p{margin:0;max-width:68ch}
+.muted{color:var(--muted)}
+.meta{display:flex;flex-wrap:wrap;gap:6px 18px;color:var(--muted);font-size:14px}
+video{display:block;width:100%;height:auto;background:#000;border:1px solid var(--line);border-radius:6px}
+.note{background:var(--warn-bg);border-radius:4px;padding:10px 12px;font-size:14px}
+ol.steps{list-style:none;margin:0;padding:0;display:grid;gap:22px}
+ol.steps li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:18px;align-items:start}
+.say{display:grid;gap:6px;min-width:0}
+.n{font:500 12px var(--mono);color:var(--muted)}
+.say b{font-size:17px;font-weight:600;line-height:1.35}
+.page{font:400 12.5px var(--mono);color:var(--muted);word-break:break-all}
+.still{border:1px solid var(--line);border-radius:4px;overflow:hidden;background:var(--surface);padding:0;cursor:pointer;display:block;width:100%}
+.still img{display:block;width:100%;height:auto}
+.still:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (max-width:700px){ol.steps li{grid-template-columns:1fr;gap:8px} h1{font-size:23px}}
+</style>
+
+<div class="wrap">
+  <header style="display:grid;gap:8px">
+    <h1 id="name"></h1>
+    <div class="meta" id="meta"></div>
+  </header>
+  <div class="note" id="failed" hidden></div>
+  <video id="video" controls playsinline preload="metadata" hidden></video>
+  <div class="note" id="novideo" hidden>The video did not load here. The written steps below show the same route.</div>
+  <section style="display:grid;gap:16px">
+    <h2>Written steps</h2>
+    <p class="muted" id="hint"></p>
+    <ol class="steps" id="steps"></ol>
+  </section>
+</div>
+
+<script>
+const DATA = /*DATA*/null;
+const $ = id => document.getElementById(id);
+const el = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k === 'class') e.className = v; else if (k === 'text') e.textContent = v; else e.setAttribute(k, v); } for (const k of kids) if (k != null) e.append(k); return e; };
+$('name').textContent = DATA.name;
+$('meta').replaceChildren(...[DATA.site ? el('span', { text: DATA.site }) : null, el('span', { text: `${DATA.steps.length} steps` }), DATA.video ? el('span', { text: `${Math.round(DATA.seconds)} seconds` }) : null, el('span', { text: 'Recorded ' + new Date(DATA.generated).toLocaleDateString([], { dateStyle: 'medium' }) })].filter(Boolean));
+if (DATA.failed) { $('failed').hidden = false; $('failed').textContent = 'The recording stopped early. ' + DATA.failed; }
+const v = $('video');
+if (DATA.video) { v.hidden = false; v.addEventListener('error', () => { v.hidden = true; $('novideo').hidden = false; }); v.src = DATA.video; }
+$('hint').textContent = DATA.video ? 'Select a picture to jump the video to that step.' : 'Each picture shows the page at the end of that step.';
+let t = 0; const starts = [];
+$('steps').replaceChildren(...DATA.steps.map((s, i) => {
+  const btn = el('button', { type: 'button', class: 'still', id: 'still-' + s.n, 'aria-label': `Step ${s.n}: ${s.say}` }, el('img', { src: s.img, alt: `The page at step ${s.n}`, loading: 'lazy' }));
+  btn.addEventListener('click', () => { if (v.hidden || !isFinite(v.duration)) return; v.currentTime = Math.max(0, s.t || 0); v.play().catch(() => { }); v.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+  return el('li', {}, el('div', { class: 'say' }, el('span', { class: 'n', text: `Step ${s.n} of ${DATA.steps.length}` }), el('b', { text: s.say || 'Continue' }), el('span', { class: 'page', text: s.page || '' })), btn);
+}));
+</script>

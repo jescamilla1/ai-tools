@@ -1,0 +1,51 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>encoder</title>
+<body style="margin:0;background:#000">
+<canvas id="c"></canvas>
+<script>
+// Replays the captured frames onto a canvas in real time, draws the cursor, click ripples, target rings and the
+// caption bar, and records the canvas with MediaRecorder. Posts the finished file back to the local script.
+(async () => {
+  const fail = msg => fetch('/fail', { method: 'POST', body: String(msg) });
+  try {
+    const m = await (await fetch('/meta.json')).json();
+    const c = document.getElementById('c'); c.width = m.W; c.height = m.H + m.BAR; const g = c.getContext('2d');
+    const mime = ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t));
+    if (!mime) return fail('This browser cannot record video.');
+    const rec = new MediaRecorder(c.captureStream(m.FPS), { mimeType: mime, videoBitsPerSecond: 3000000 });
+    const chunks = []; rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+    const stopped = new Promise(r => rec.onstop = r);
+
+    const cache = new Map();
+    const bitmap = async i => { if (!cache.has(i)) { cache.set(i, await createImageBitmap(await (await fetch('/f/' + m.frames[i].file)).blob())); for (const k of cache.keys()) if (k < i - 2) { cache.get(k).close(); cache.delete(k); } } return cache.get(i); };
+    const at = (list, t) => { let lo = 0, hi = list.length - 1, r = 0; while (lo <= hi) { const mid = (lo + hi) >> 1; if (list[mid].t <= t) { r = mid; lo = mid + 1; } else hi = mid - 1; } return r; };
+    const wrap = (text, max) => { const words = text.split(/\s+/), lines = []; let cur = ''; for (const w of words) { const next = cur ? cur + ' ' + w : w; if (g.measureText(next).width > max && cur) { lines.push(cur); cur = w; } else cur = next; } if (cur) lines.push(cur); return lines; };
+    function cursorAt(t) { const k = m.cursor; if (!k.length) return null; const i = at(k, t); const a = k[i], b = k[i + 1]; if (!b || t <= a.t) return a; const f = Math.min(1, (t - a.t) / Math.max(0.001, b.t - a.t)); return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f }; }
+
+    async function draw(t) {
+      g.drawImage(await bitmap(at(m.frames, t)), 0, 0, m.W, m.H);
+      for (const r of m.rings) if (t >= r.t0 && t <= r.t1) { const a = Math.min(1, (t - r.t0) / 0.15, (r.t1 - t) / 0.3); g.save(); g.globalAlpha = Math.max(0, a); g.lineWidth = 4; g.strokeStyle = '#ffb020'; g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 8; g.beginPath(); g.roundRect(r.x - 6, r.y - 6, r.w + 12, r.h + 12, 10); g.stroke(); g.restore(); }
+      for (const k of m.clicks) if (t >= k.t && t <= k.t + 0.5) { const f = (t - k.t) / 0.5; g.save(); g.globalAlpha = 1 - f; g.lineWidth = 4; g.strokeStyle = '#ffb020'; g.beginPath(); g.arc(k.x, k.y, 8 + f * 26, 0, Math.PI * 2); g.stroke(); g.restore(); }
+      const p = cursorAt(t);
+      if (p) { g.save(); g.translate(p.x, p.y); g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 5; g.shadowOffsetY = 1; g.fillStyle = '#111'; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, 21); g.lineTo(5.5, 16); g.lineTo(9.5, 24.5); g.lineTo(13, 23); g.lineTo(9, 14.5); g.lineTo(16, 14.5); g.closePath(); g.fill(); g.shadowColor = 'transparent'; g.stroke(); g.restore(); }
+      g.fillStyle = '#14151f'; g.fillRect(0, m.H, m.W, m.BAR);
+      const cap = m.captions.find(x => t >= x.t0 && t < x.t1) || (t >= m.captions.at(-1)?.t1 ? m.captions.at(-1) : null);
+      if (cap) {
+        g.fillStyle = '#a99bf0'; g.font = '600 17px system-ui, "Segoe UI", sans-serif'; g.textBaseline = 'middle'; g.textAlign = 'left';
+        const tag = `Step ${cap.n} of ${m.total}`; g.fillText(tag, 28, m.H + m.BAR / 2);
+        const left = 28 + g.measureText(tag).width + 26;
+        g.fillStyle = '#fff'; g.font = '500 25px system-ui, "Segoe UI", sans-serif';
+        const lines = wrap(cap.text, m.W - left - 28).slice(0, 2); const lh = 33, y0 = m.H + m.BAR / 2 - (lines.length - 1) * lh / 2;
+        lines.forEach((l, i) => g.fillText(l, left, y0 + i * lh));
+      }
+    }
+
+    await draw(0); rec.start(250);
+    const start = performance.now();
+    await new Promise(resolve => { let busy = false; const id = setInterval(async () => { if (busy) return; busy = true; const t = (performance.now() - start) / 1000; try { await draw(Math.min(t, m.end)); } catch (e) { clearInterval(id); fail(e); } busy = false; if (t >= m.end) { clearInterval(id); resolve(); } }, 1000 / m.FPS); });
+    rec.stop(); await stopped;
+    await fetch('/out?ext=' + (mime.startsWith('video/mp4') ? 'mp4' : 'webm'), { method: 'POST', body: new Blob(chunks, { type: mime }) });
+  } catch (e) { fail(e && e.stack || e); }
+})();
+</script>

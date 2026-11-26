@@ -12,10 +12,10 @@ One script, no dependencies. Needs Node 22+ and Chrome or Edge. Works on a folde
 
 ```
 git clone https://github.com/jescamilla1/ai-tools
-node ai-tools/site-check/install.mjs
+node ai-tools/install.mjs
 ```
 
-The installer links this folder into `~/.claude/skills/site-check` and adds two hooks to `~/.claude/settings.json` (it saves the previous file beside it). Restart Claude Code afterwards. `--no-hooks` links the skill only; `--uninstall` removes both. Update later with `git pull`.
+The installer (in the repo root) links each tool into `~/.claude/skills` and adds two hooks to `~/.claude/settings.json` (it saves the previous file beside it). Restart Claude Code afterwards. `--no-hooks` links the skill only; `--uninstall` removes both. Update later with `git pull`.
 
 The hooks do nothing in projects that have no config file.
 
