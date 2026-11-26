@@ -45,7 +45,10 @@ function render(which) {
   const notesFile = path.join(out, 'notes.json');
   data.notes = fs.existsSync(notesFile) ? JSON.parse(fs.readFileSync(notesFile, 'utf8')) : {};
   if (which === 'audit') data.issues = [...(data.notes.issues || []).map(i => ({ rule: 'review', count: 1, where: [], viewports: [], img: null, ...i, source: 'review' })), ...data.issues];
-  fs.writeFileSync(path.join(out, 'index.html'), read(`template-${which}.html`).replace('/*DATA*/null', () => JSON.stringify(data).replace(/</g, '\\u003c')));
+  // The page title names the project, so several reports can be told apart.
+  const name = String(data.project || cfg.name).replace(/[&<>]/g, '').replace(/\s*\(.*\)\s*$/, '');
+  const html = read(`template-${which}.html`).replace(/<title>[^<]*<\/title>/, `<title>${name} ${which === 'audit' ? 'Audit' : 'Review'}</title>`);
+  fs.writeFileSync(path.join(out, 'index.html'), html.replace('/*DATA*/null', () => JSON.stringify(data).replace(/</g, '\\u003c')));
   return path.join(out, 'index.html');
 }
 if (mode === 'render') { console.log('report: ' + relOut(render(positional[0] || 'review'))); process.exit(0); }
